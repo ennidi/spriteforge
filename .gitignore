@@ -1,0 +1,10 @@
+.next/
+node_modules/
+.pnpm-store/
+*.tsbuildinfo
+.DS_Store
+.env.local
+.env*.local
+dist/
+coverage/
+exports/
