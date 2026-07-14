@@ -2,17 +2,19 @@
 
 import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
-import { LogIn, LogOut } from "lucide-react";
+import { KeyRound, LogIn, LogOut } from "lucide-react";
 import { isSupabaseConfigured, supabase, supabaseConfigIssue } from "@/lib/supabase";
 import { StatusNote } from "@/components/StatusNote";
 
 export function AuthGate({ children }: { children: (user: User) => React.ReactNode }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
   const [message, setMessage] = useState("");
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [resetMode, setResetMode] = useState(false);
 
   useEffect(() => {
     if (!supabase) {
@@ -34,6 +36,7 @@ export function AuthGate({ children }: { children: (user: User) => React.ReactNo
         const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
         const accessToken = hash.get("access_token");
         const refreshToken = hash.get("refresh_token");
+        const authType = hash.get("type");
 
         if (accessToken && refreshToken) {
           const { error } = await withTimeout(
@@ -48,6 +51,10 @@ export function AuthGate({ children }: { children: (user: User) => React.ReactNo
 
           if (error) {
             setMessage(`Could not complete sign-in: ${error.message}`);
+          }
+
+          if (authType === "recovery") {
+            setResetMode(true);
           }
         }
 
@@ -71,7 +78,10 @@ export function AuthGate({ children }: { children: (user: User) => React.ReactNo
 
     void loadUser();
 
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setResetMode(true);
+      }
       setUser(session?.user ?? null);
     });
 
@@ -115,6 +125,37 @@ export function AuthGate({ children }: { children: (user: User) => React.ReactNo
     setBusy(false);
   }
 
+  async function sendResetLink() {
+    if (!supabase) return;
+    setBusy(true);
+    setMessage("");
+
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + "/account"
+    });
+
+    setMessage(error ? `Could not send reset email: ${error.message}` : "Password reset email sent. Open that link, then set a new password here.");
+    setBusy(false);
+  }
+
+  async function updatePassword() {
+    if (!supabase) return;
+    setBusy(true);
+    setMessage("");
+
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+
+    if (error) {
+      setMessage(`Could not update password: ${error.message}`);
+    } else {
+      setResetMode(false);
+      setNewPassword("");
+      setMessage("Password updated. You are signed in.");
+    }
+
+    setBusy(false);
+  }
+
   async function signOut() {
     await supabase?.auth.signOut();
   }
@@ -151,6 +192,36 @@ export function AuthGate({ children }: { children: (user: User) => React.ReactNo
               Create account
             </button>
           </div>
+          <button className="btn w-full" onClick={sendResetLink} disabled={!email || busy}>
+            <KeyRound className="h-4 w-4" />
+            Forgot password / send reset link
+          </button>
+        </div>
+        {message && <p className="mt-4 text-sm text-forge-muted">{message}</p>}
+      </section>
+    );
+  }
+
+  if (resetMode) {
+    return (
+      <section className="mx-auto max-w-lg panel p-6">
+        <div className="mb-6">
+          <p className="label">Password recovery</p>
+          <h1 className="mt-2 text-2xl font-black">Set a new password</h1>
+          <p className="mt-2 text-sm leading-6 text-forge-muted">Enter a new password for {user.email}.</p>
+        </div>
+        <div className="space-y-3">
+          <input
+            className="field"
+            type="password"
+            value={newPassword}
+            onChange={(event) => setNewPassword(event.target.value)}
+            placeholder="New password, 6+ characters"
+          />
+          <button className="btn btn-primary w-full" onClick={updatePassword} disabled={newPassword.length < 6 || busy}>
+            <KeyRound className="h-4 w-4" />
+            {busy ? "Updating..." : "Update password"}
+          </button>
         </div>
         {message && <p className="mt-4 text-sm text-forge-muted">{message}</p>}
       </section>
