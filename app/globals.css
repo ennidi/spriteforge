@@ -148,8 +148,8 @@ body[data-theme="space"] {
   --theme-accent-2: #99dfff;
   --theme-warm: #d7c6ff;
   --theme-font: Avenir, "Helvetica Neue", Arial, sans-serif;
-  --theme-radius-panel: 8px;
-  --theme-radius-control: 6px;
+  --theme-radius-panel: 26px;
+  --theme-radius-control: 999px;
   --theme-border-width: 1px;
   --theme-button-case: none;
   --theme-button-spacing: 0;
@@ -400,6 +400,20 @@ body[data-theme="space"] [class*="bg-[#090711]"] {
 body[data-theme="space"] .btn:hover {
   background-color: var(--theme-button-hover) !important;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.24);
+}
+
+body[data-theme="space"] textarea.field,
+body[data-theme="space"] pre,
+body[data-theme="space"] details,
+body[data-theme="space"] .checkerboard {
+  border-radius: 22px;
+}
+
+body[data-theme="space"] input.field,
+body[data-theme="space"] select.field,
+body[data-theme="space"] button,
+body[data-theme="space"] [role="button"] {
+  border-radius: 999px;
 }
 
 body[data-theme="space"] .checkerboard {
