@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Save } from "lucide-react";
 import { AuthGate } from "@/components/AuthGate";
 import { requireSupabase } from "@/lib/supabase";
+import { withSupabaseRetry } from "@/lib/supabaseRetry";
 import type { CanvasSize } from "@/types";
 
 const sizes: CanvasSize[] = [64, 128, 256, 512];
@@ -32,17 +33,20 @@ function NewProjectForm({ userId }: { userId: string }) {
 
     try {
       const client = requireSupabase();
-      const { data, error: insertError } = await client
-        .from("projects")
-        .insert({
-          user_id: userId,
-          name,
-          description,
-          canvas_size: canvasSize,
-          style
-        })
-        .select("*")
-        .single();
+      const { data, error: insertError } = await withSupabaseRetry(
+        () => client
+          .from("projects")
+          .insert({
+            user_id: userId,
+            name,
+            description,
+            canvas_size: canvasSize,
+            style
+          })
+          .select("*")
+          .single(),
+        { onRetry: () => setError("Supabase is busy. Retrying project creation...") }
+      );
 
       if (insertError) throw insertError;
       router.push(`/projects/${data.id}`);

@@ -6,6 +6,7 @@ import { assetStylePresets } from "@/lib/stylePresets";
 import { normalizeImageFile, normalizeImageUrl } from "@/lib/imageNormalize";
 import { characterStorageRoot } from "@/lib/storagePaths";
 import { requireSupabase } from "@/lib/supabase";
+import { withSupabaseRetry } from "@/lib/supabaseRetry";
 import type { CanvasSize, Character } from "@/types";
 
 async function dataUrlToFile(dataUrl: string, fileName: string) {
@@ -83,40 +84,55 @@ export function AssetGenerator({
       const normalizedPath = `${basePath}-normalized.png`;
       const referencePath = `${basePath}-reference.png`;
 
-      const originalUpload = await client.storage.from("sprite-assets").upload(originalPath, generatedFile, {
-        contentType: "image/png",
-        upsert: true
-      });
+      const originalUpload = await withSupabaseRetry(
+        () => client.storage.from("sprite-assets").upload(originalPath, generatedFile, {
+          contentType: "image/png",
+          upsert: true
+        }),
+        { onRetry: () => setBusy("Supabase is busy. Retrying save...") }
+      );
       if (originalUpload.error) throw originalUpload.error;
 
-      const normalizedUpload = await client.storage.from("sprite-assets").upload(normalizedPath, normalized, {
-        contentType: "image/png",
-        upsert: true
-      });
+      const normalizedUpload = await withSupabaseRetry(
+        () => client.storage.from("sprite-assets").upload(normalizedPath, normalized, {
+          contentType: "image/png",
+          upsert: true
+        }),
+        { onRetry: () => setBusy("Supabase is busy. Retrying save...") }
+      );
       if (normalizedUpload.error) throw normalizedUpload.error;
 
-      await client.storage.from("sprite-assets").upload(referencePath, referenceNormalized, {
-        contentType: "image/png",
-        upsert: true
-      });
+      await withSupabaseRetry(
+        () => client.storage.from("sprite-assets").upload(referencePath, referenceNormalized, {
+          contentType: "image/png",
+          upsert: true
+        }),
+        { onRetry: () => setBusy("Supabase is busy. Retrying save...") }
+      );
 
       const originalUrl = client.storage.from("sprite-assets").getPublicUrl(originalPath).data.publicUrl;
       const normalizedUrl = client.storage.from("sprite-assets").getPublicUrl(normalizedPath).data.publicUrl;
 
       if (existingCharacter) {
-        const { error: updateError } = await client
-          .from("characters")
-          .update({ name: assetName, original_image_url: originalUrl, normalized_image_url: normalizedUrl })
-          .eq("id", existingCharacter.id);
+        const { error: updateError } = await withSupabaseRetry(
+          () => client
+            .from("characters")
+            .update({ name: assetName, original_image_url: originalUrl, normalized_image_url: normalizedUrl })
+            .eq("id", existingCharacter.id),
+          { onRetry: () => setBusy("Supabase is busy. Retrying save...") }
+        );
         if (updateError) throw updateError;
       } else {
-        const { error: insertError } = await client.from("characters").insert({
-          id: characterId,
-          project_id: projectId,
-          name: assetName,
-          original_image_url: originalUrl,
-          normalized_image_url: normalizedUrl
-        });
+        const { error: insertError } = await withSupabaseRetry(
+          () => client.from("characters").insert({
+            id: characterId,
+            project_id: projectId,
+            name: assetName,
+            original_image_url: originalUrl,
+            normalized_image_url: normalizedUrl
+          }),
+          { onRetry: () => setBusy("Supabase is busy. Retrying save...") }
+        );
         if (insertError) throw insertError;
       }
 

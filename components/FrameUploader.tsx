@@ -5,6 +5,7 @@ import { Images } from "lucide-react";
 import { normalizeImageFile } from "@/lib/imageNormalize";
 import { animationStorageRoot } from "@/lib/storagePaths";
 import { requireSupabase } from "@/lib/supabase";
+import { withSupabaseRetry } from "@/lib/supabaseRetry";
 import type { Animation, AnimationFrame, CanvasSize } from "@/types";
 
 export function FrameUploader({
@@ -29,17 +30,28 @@ export function FrameUploader({
     try {
       const client = requireSupabase();
       const startIndex = frames.length;
-      const rows = [];
+      const rows: Array<{
+        animation_id: string;
+        frame_index: number;
+        image_url: string;
+        width: CanvasSize;
+        height: CanvasSize;
+        pivot_x: number;
+        pivot_y: number;
+      }> = [];
 
       for (let index = 0; index < files.length; index += 1) {
         const file = files[index];
         const normalized = await normalizeImageFile(file, canvasSize);
         const frameIndex = startIndex + index;
         const path = `${animationStorageRoot(animation)}/${String(frameIndex).padStart(3, "0")}-${crypto.randomUUID()}.png`;
-        const uploadResult = await client.storage.from("sprite-assets").upload(path, normalized, {
-          contentType: "image/png",
-          upsert: true
-        });
+        const uploadResult = await withSupabaseRetry(
+          () => client.storage.from("sprite-assets").upload(path, normalized, {
+            contentType: "image/png",
+            upsert: true
+          }),
+          { onRetry: () => setError("Supabase is busy. Retrying frame upload...") }
+        );
         if (uploadResult.error) throw uploadResult.error;
 
         rows.push({
@@ -53,12 +65,19 @@ export function FrameUploader({
         });
       }
 
-      const { error: insertError } = await client.from("frames").insert(rows);
+      const { error: insertError } = await withSupabaseRetry(
+        () => client.from("frames").insert(rows),
+        { onRetry: () => setError("Supabase is busy. Retrying frame save...") }
+      );
       if (insertError) throw insertError;
       const newLastIndex = startIndex + rows.length - 1;
       const shouldExpandLoop = rows.length > 0 && (animation.loop_end == null || animation.loop_end <= Math.max(0, startIndex - 1));
       if (shouldExpandLoop) {
-        await client.from("animations").update({ loop_end: newLastIndex }).eq("id", animation.id);
+        const { error: loopError } = await withSupabaseRetry(
+          () => client.from("animations").update({ loop_end: newLastIndex }).eq("id", animation.id),
+          { onRetry: () => setError("Supabase is busy. Retrying animation update...") }
+        );
+        if (loopError) throw loopError;
       }
       await onChanged();
     } catch (caught) {

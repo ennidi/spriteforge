@@ -4,6 +4,7 @@ import { useState } from "react";
 import { UploadCloud } from "lucide-react";
 import { characterStorageRoot } from "@/lib/storagePaths";
 import { requireSupabase } from "@/lib/supabase";
+import { withSupabaseRetry } from "@/lib/supabaseRetry";
 import { normalizeImageFile } from "@/lib/imageNormalize";
 import type { CanvasSize, Character } from "@/types";
 
@@ -34,32 +35,44 @@ export function UploadCharacter({
       const originalPath = `${basePath}-original-${file.name}`;
       const normalizedPath = `${basePath}-normalized.png`;
 
-      const originalUpload = await client.storage.from("sprite-assets").upload(originalPath, file, { upsert: true });
+      const originalUpload = await withSupabaseRetry(
+        () => client.storage.from("sprite-assets").upload(originalPath, file, { upsert: true }),
+        { onRetry: () => setError("Supabase is busy. Retrying original upload...") }
+      );
       if (originalUpload.error) throw originalUpload.error;
 
-      const normalizedUpload = await client.storage.from("sprite-assets").upload(normalizedPath, normalized, {
-        contentType: "image/png",
-        upsert: true
-      });
+      const normalizedUpload = await withSupabaseRetry(
+        () => client.storage.from("sprite-assets").upload(normalizedPath, normalized, {
+          contentType: "image/png",
+          upsert: true
+        }),
+        { onRetry: () => setError("Supabase is busy. Retrying normalized upload...") }
+      );
       if (normalizedUpload.error) throw normalizedUpload.error;
 
       const originalUrl = client.storage.from("sprite-assets").getPublicUrl(originalPath).data.publicUrl;
       const normalizedUrl = client.storage.from("sprite-assets").getPublicUrl(normalizedPath).data.publicUrl;
 
       if (existingCharacter) {
-        const { error: updateError } = await client
-          .from("characters")
-          .update({ name, original_image_url: originalUrl, normalized_image_url: normalizedUrl })
-          .eq("id", existingCharacter.id);
+        const { error: updateError } = await withSupabaseRetry(
+          () => client
+            .from("characters")
+            .update({ name, original_image_url: originalUrl, normalized_image_url: normalizedUrl })
+            .eq("id", existingCharacter.id),
+          { onRetry: () => setError("Supabase is busy. Retrying character save...") }
+        );
         if (updateError) throw updateError;
       } else {
-        const { error: insertError } = await client.from("characters").insert({
-          id: characterId,
-          project_id: projectId,
-          name,
-          original_image_url: originalUrl,
-          normalized_image_url: normalizedUrl
-        });
+        const { error: insertError } = await withSupabaseRetry(
+          () => client.from("characters").insert({
+            id: characterId,
+            project_id: projectId,
+            name,
+            original_image_url: originalUrl,
+            normalized_image_url: normalizedUrl
+          }),
+          { onRetry: () => setError("Supabase is busy. Retrying character save...") }
+        );
         if (insertError) throw insertError;
       }
 
