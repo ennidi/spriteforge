@@ -532,11 +532,14 @@ export function AnimationEditor({
             key={animation.id}
             className="panel overflow-hidden p-0"
             open={openAnimationIds.includes(animation.id)}
-            onToggle={(event) => setOpenAnimationIds((current) => (
-              event.currentTarget.open
-                ? current.includes(animation.id) ? current : [...current, animation.id]
-                : current.filter((id) => id !== animation.id)
-            ))}
+            onToggle={(event) => {
+              const isOpen = event.currentTarget.open;
+              setOpenAnimationIds((current) => (
+                isOpen
+                  ? current.includes(animation.id) ? current : [...current, animation.id]
+                  : current.filter((id) => id !== animation.id)
+              ));
+            }}
           >
             <summary className="cursor-pointer list-none border-b border-forge-line bg-[#120a24] px-4 py-3 hover:bg-[#181032]">
               <div className="flex flex-wrap items-center justify-between gap-3">
