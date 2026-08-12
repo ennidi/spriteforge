@@ -6,6 +6,7 @@ import { AssetGenerator } from "@/components/AssetGenerator";
 import { AnimationEditor, type AnimationWithFrames } from "@/components/AnimationEditor";
 import { PixelSnapStudio } from "@/components/PixelSnapStudio";
 import { AnimationPlaybackCanvas } from "@/components/SpritePreview";
+import { SpritesheetImporter } from "@/components/SpritesheetImporter";
 import { UploadCharacter } from "@/components/UploadCharacter";
 import { buildCharacterManifest, downloadJson, type ExportPreset } from "@/lib/manifests";
 import { requireSupabase } from "@/lib/supabase";
@@ -37,6 +38,7 @@ export function CharacterLibrary({
   const [movingCharacterId, setMovingCharacterId] = useState("");
   const [selectedCharacterId, setSelectedCharacterId] = useState("");
   const [characterOptionsOpen, setCharacterOptionsOpen] = useState(false);
+  const [characterImportOpen, setCharacterImportOpen] = useState(false);
   const [pixelSnapOpen, setPixelSnapOpen] = useState(false);
   const [selectedAnimationByCharacterId, setSelectedAnimationByCharacterId] = useState<Record<string, string>>({});
   const [moveTargetByCharacterId, setMoveTargetByCharacterId] = useState<Record<string, string>>({});
@@ -452,6 +454,29 @@ export function CharacterLibrary({
           </div>
 
           <UploadCharacter projectId={projectId} canvasSize={canvasSize} onUploaded={onChanged} />
+          <details className="panel p-4" open={characterImportOpen} onToggle={(event) => setCharacterImportOpen(event.currentTarget.open)}>
+            <summary className="cursor-pointer list-none">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="label">Character importer</p>
+                  <h3 className="mt-1 text-lg font-bold">ZIP pack or spritesheet</h3>
+                </div>
+                <span className="btn pointer-events-none">{characterImportOpen ? "Close importer" : "Import character"}</span>
+              </div>
+            </summary>
+            <div className="mt-4">
+              <SpritesheetImporter
+                projectId={projectId}
+                characterId={null}
+                canvasSize={canvasSize}
+                animations={animations}
+                onChanged={onChanged}
+                onBeforeChange={onBeforeChange}
+                createCharacter
+                title="Import a character pack"
+              />
+            </div>
+          </details>
           <AssetGenerator projectId={projectId} canvasSize={canvasSize} onSaved={onChanged} />
         </>
       )}

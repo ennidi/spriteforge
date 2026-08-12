@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { FileJson, Grid2X2, Upload } from "lucide-react";
+import { Archive, FileJson, Grid2X2, Upload } from "lucide-react";
+import JSZip from "jszip";
 import { canvasToBlob, loadImage } from "@/lib/imageNormalize";
 import { animationStorageRoot } from "@/lib/storagePaths";
 import { requireSupabase } from "@/lib/supabase";
+import { withSupabaseRetry } from "@/lib/supabaseRetry";
 import type { Animation, AnimationFrame, CanvasSize, SpriteAtlas } from "@/types";
 import type { AnimationWithFrames } from "@/components/AnimationEditor";
 
@@ -28,6 +30,40 @@ type ImportGroup = {
   loopStart: number;
   loopEnd: number;
   slices: ImportSlice[];
+};
+
+type PackManifest = {
+  characterPack?: {
+    name?: string;
+  } | null;
+  frameSize?: number;
+  animations?: Array<{
+    key?: string;
+    name?: string;
+    direction?: string;
+    fps?: number;
+    loop?: boolean;
+    loopStart?: number;
+    loopEnd?: number;
+    frames?: Array<{
+      index?: number;
+      fileName?: string;
+      pivotX?: number;
+      pivotY?: number;
+    }>;
+  }>;
+};
+
+type PackFrame = {
+  index: number;
+  file: JSZip.JSZipObject;
+  pivotX?: number;
+  pivotY?: number;
+};
+
+type PackGroup = Omit<ImportGroup, "slices"> & {
+  key: string;
+  frames: PackFrame[];
 };
 
 function splitAnimationKey(key: string) {
@@ -65,6 +101,94 @@ async function cropFrame(image: HTMLImageElement, slice: ImportSlice, canvasSize
   };
 }
 
+async function normalizePackFrame(blob: Blob, canvasSize: number, pivotX?: number, pivotY?: number) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const image = await loadImage(url);
+    return await cropFrame(image, {
+      frameIndex: 0,
+      x: 0,
+      y: 0,
+      w: image.naturalWidth,
+      h: image.naturalHeight,
+      pivotX,
+      pivotY
+    }, canvasSize);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function numericFileIndex(path: string, fallback: number) {
+  const fileName = path.split("/").pop() ?? "";
+  const match = fileName.match(/(\d+)(?=\.[^.]+$)/);
+  return match ? Number(match[1]) : fallback;
+}
+
+async function readCharacterPack(file: File): Promise<{ characterName: string; groups: PackGroup[] }> {
+  const zip = await JSZip.loadAsync(file);
+  const manifestEntry = Object.values(zip.files).find((entry) => (
+    !entry.dir && /(^|\/)(generic-manifest|character-manifest)\.json$/i.test(entry.name)
+  ));
+  const manifest = manifestEntry
+    ? JSON.parse(await manifestEntry.async("text")) as PackManifest
+    : null;
+  const metadata = new Map((manifest?.animations ?? []).map((animation) => [
+    animation.key ?? `${animation.name ?? "imported"}_${animation.direction ?? "right"}`,
+    animation
+  ]));
+  const manifestOrder = new Map([...metadata.keys()].map((key, index) => [key, index]));
+  const frameEntries = Object.values(zip.files).filter((entry) => (
+    !entry.dir && /(^|\/)frames\/[^/]+\/[^/]+\.png$/i.test(entry.name)
+  ));
+  if (frameEntries.length === 0) {
+    throw new Error("This ZIP does not contain PNG sequences under frames/animation_name/.");
+  }
+
+  const groupedEntries = new Map<string, JSZip.JSZipObject[]>();
+  for (const entry of frameEntries) {
+    const parts = entry.name.split("/");
+    const framesIndex = parts.map((part) => part.toLowerCase()).lastIndexOf("frames");
+    const key = parts[framesIndex + 1];
+    if (!key) continue;
+    groupedEntries.set(key, [...(groupedEntries.get(key) ?? []), entry]);
+  }
+
+  const groups = [...groupedEntries.entries()].map(([key, entries]) => {
+    const identity = splitAnimationKey(key);
+    const animation = metadata.get(key);
+    const frameMetadata = new Map((animation?.frames ?? []).map((frame, index) => [frame.index ?? index, frame]));
+    const sorted = [...entries].sort((a, b) => numericFileIndex(a.name, 0) - numericFileIndex(b.name, 0));
+    const frames = sorted.map((entry, index) => {
+      const sourceIndex = numericFileIndex(entry.name, index);
+      const frame = frameMetadata.get(sourceIndex);
+      return {
+        index,
+        file: entry,
+        pivotX: frame?.pivotX,
+        pivotY: frame?.pivotY
+      };
+    });
+    return {
+      key,
+      name: animation?.name ?? identity.name,
+      direction: animation?.direction ?? identity.direction,
+      fps: animation?.fps ?? 12,
+      loop: animation?.loop ?? true,
+      loopStart: Math.min(Math.max(0, animation?.loopStart ?? 0), Math.max(0, frames.length - 1)),
+      loopEnd: Math.min(Math.max(0, animation?.loopEnd ?? frames.length - 1), Math.max(0, frames.length - 1)),
+      frames
+    };
+  })
+    .filter((group) => group.frames.length > 0)
+    .sort((a, b) => (manifestOrder.get(a.key) ?? Number.MAX_SAFE_INTEGER) - (manifestOrder.get(b.key) ?? Number.MAX_SAFE_INTEGER));
+
+  return {
+    characterName: manifest?.characterPack?.name?.trim() || file.name.replace(/\.zip$/i, "").replace(/[-_]+/g, " "),
+    groups
+  };
+}
+
 export function SpritesheetImporter({
   projectId,
   characterId,
@@ -87,6 +211,7 @@ export function SpritesheetImporter({
   const [characterName, setCharacterName] = useState("Imported character");
   const [sheetFile, setSheetFile] = useState<File | null>(null);
   const [atlasFile, setAtlasFile] = useState<File | null>(null);
+  const [packFile, setPackFile] = useState<File | null>(null);
   const [frameWidth, setFrameWidth] = useState<number>(canvasSize);
   const [frameHeight, setFrameHeight] = useState<number>(canvasSize);
   const [gridName, setGridName] = useState("imported");
@@ -211,6 +336,84 @@ export function SpritesheetImporter({
     return data as Animation;
   }
 
+  async function importCharacterPack() {
+    if (!packFile) return;
+    setBusy(true);
+    setError("");
+    setStatus("Reading character ZIP...");
+    onBeforeChange?.(createCharacter ? "Undo imported character pack" : "Undo ZIP pack import");
+
+    try {
+      const client = requireSupabase();
+      const pack = await readCharacterPack(packFile);
+      if (pack.groups.length === 0) throw new Error("No animation folders were found in this ZIP.");
+
+      let targetCharacterId = characterId;
+      if (createCharacter) {
+        targetCharacterId = crypto.randomUUID();
+        const resolvedName = characterName === "Imported character" ? pack.characterName : characterName.trim() || pack.characterName;
+        const { error: characterError } = await withSupabaseRetry(() => client.from("characters").insert({
+          id: targetCharacterId,
+          project_id: projectId,
+          name: resolvedName,
+          original_image_url: null,
+          normalized_image_url: null
+        }));
+        if (characterError) throw characterError;
+      }
+
+      let importedFrames = 0;
+      let firstFrameUrl = "";
+      for (const [groupIndex, group] of pack.groups.entries()) {
+        setStatus(`Creating ${group.name}_${group.direction} (${groupIndex + 1} of ${pack.groups.length})...`);
+        const animation = await findOrCreateAnimation({ ...group, slices: [] }, targetCharacterId);
+        const rows: Array<Omit<AnimationFrame, "id" | "created_at">> = [];
+
+        for (const [index, frame] of group.frames.entries()) {
+          setStatus(`Importing ${group.name}_${group.direction}: frame ${index + 1} of ${group.frames.length}...`);
+          const normalized = await normalizePackFrame(await frame.file.async("blob"), canvasSize, frame.pivotX, frame.pivotY);
+          const path = `${animationStorageRoot(animation)}/pack-${String(index).padStart(3, "0")}-${crypto.randomUUID()}.png`;
+          const upload = await withSupabaseRetry(() => client.storage.from("sprite-assets").upload(path, normalized.blob, {
+            contentType: "image/png",
+            upsert: true
+          }));
+          if (upload.error) throw upload.error;
+          const imageUrl = client.storage.from("sprite-assets").getPublicUrl(path).data.publicUrl;
+          if (!firstFrameUrl) firstFrameUrl = imageUrl;
+          rows.push({
+            animation_id: animation.id,
+            frame_index: index,
+            image_url: imageUrl,
+            width: canvasSize,
+            height: canvasSize,
+            pivot_x: normalized.pivotX,
+            pivot_y: normalized.pivotY
+          });
+        }
+
+        const { error: frameError } = await withSupabaseRetry(() => client.from("frames").insert(rows));
+        if (frameError) throw frameError;
+        importedFrames += rows.length;
+      }
+
+      if (createCharacter && targetCharacterId && firstFrameUrl) {
+        const { error: updateCharacterError } = await withSupabaseRetry(() => client
+          .from("characters")
+          .update({ original_image_url: firstFrameUrl, normalized_image_url: firstFrameUrl })
+          .eq("id", targetCharacterId));
+        if (updateCharacterError) throw updateCharacterError;
+      }
+
+      setStatus(`Imported ${pack.characterName}: ${importedFrames} frames in ${pack.groups.length} animation folders.`);
+      await onChanged();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not import this character ZIP.");
+      setStatus("");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function importSpritesheet() {
     if (!sheetFile) return;
     setBusy(true);
@@ -317,6 +520,25 @@ export function SpritesheetImporter({
           <input className="field mt-1" value={characterName} onChange={(event) => setCharacterName(event.target.value)} />
         </label>
       )}
+
+      <div className="mb-4 rounded-md border border-forge-line p-3">
+        <label>
+          <span className="label">SpriteForge character ZIP</span>
+          <input
+            className="field mt-1"
+            type="file"
+            accept="application/zip,.zip"
+            onChange={(event) => setPackFile(event.target.files?.[0] ?? null)}
+          />
+        </label>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button className="btn btn-primary" onClick={() => void importCharacterPack()} disabled={busy || !packFile}>
+            <Archive className="h-4 w-4" />
+            {busy ? "Importing ZIP..." : createCharacter ? "Import character ZIP" : "Import animation ZIP"}
+          </button>
+          <span className="text-xs text-forge-muted">Reads manifest timing, directions, pivots, and frames automatically.</span>
+        </div>
+      </div>
 
       <div className="grid gap-3 lg:grid-cols-4">
         <label className="lg:col-span-2">
