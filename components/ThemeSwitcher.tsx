@@ -7,7 +7,8 @@ const themes = [
   { id: "dungeon", label: "Dungeon Cart" },
   { id: "terminal", label: "CRT Terminal" },
   { id: "cabinet", label: "Candy Cabinet" },
-  { id: "blueprint", label: "Mono Blueprint" }
+  { id: "blueprint", label: "Mono Blueprint" },
+  { id: "space", label: "Deep Space" }
 ];
 
 const storageKey = "spriteforge-theme";

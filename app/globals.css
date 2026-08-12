@@ -133,6 +133,32 @@ body[data-theme="blueprint"] {
   --pixel-highlight: inset 0 0 0 1px rgba(79, 169, 255, 0.18);
 }
 
+body[data-theme="space"] {
+  --theme-bg-1: #000000;
+  --theme-bg-2: #000000;
+  --theme-bg-3: #000000;
+  --theme-panel: transparent;
+  --theme-field: transparent;
+  --theme-button: transparent;
+  --theme-button-hover: rgba(255, 255, 255, 0.08);
+  --theme-line: rgba(255, 255, 255, 0.28);
+  --theme-ink: #ffffff;
+  --theme-muted: #bfc5d2;
+  --theme-accent: #ffffff;
+  --theme-accent-2: #99dfff;
+  --theme-warm: #d7c6ff;
+  --theme-font: Avenir, "Helvetica Neue", Arial, sans-serif;
+  --theme-radius-panel: 8px;
+  --theme-radius-control: 6px;
+  --theme-border-width: 1px;
+  --theme-button-case: none;
+  --theme-button-spacing: 0;
+  --theme-title-case: uppercase;
+  --theme-title-spacing: 0.12em;
+  --pixel-shadow: none;
+  --pixel-highlight: none;
+}
+
 body {
   position: relative;
   min-height: 100vh;
@@ -170,6 +196,27 @@ body::after {
   background:
     linear-gradient(90deg, rgba(255, 255, 255, 0.03), transparent 12%, transparent 88%, rgba(255, 255, 255, 0.03)),
     radial-gradient(circle at 50% 0%, transparent 0, rgba(6, 3, 14, 0.18) 58%, rgba(0, 0, 0, 0.5) 100%);
+}
+
+body[data-theme="space"] {
+  background: #000;
+}
+
+body[data-theme="space"]::before {
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.98) 0 1px, transparent 1.4px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.72) 0 1px, transparent 1.3px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.42) 0 0.8px, transparent 1.2px);
+  background-position: 7px 13px, 42px 31px, 18px 54px;
+  background-size: 67px 71px, 109px 113px, 47px 53px;
+  mix-blend-mode: normal;
+  opacity: 0.78;
+}
+
+body[data-theme="space"]::after {
+  background:
+    radial-gradient(ellipse at 50% 18%, rgba(255, 255, 255, 0.08), transparent 42%),
+    radial-gradient(ellipse at 20% 72%, rgba(156, 211, 255, 0.05), transparent 34%);
 }
 
 button,
@@ -326,4 +373,36 @@ body > header {
 [class*="bg-[#090711]"] {
   background-color: rgba(11, 16, 24, 0.36) !important;
   backdrop-filter: blur(12px);
+}
+
+body[data-theme="space"] > header,
+body[data-theme="space"] .panel,
+body[data-theme="space"] .field,
+body[data-theme="space"] .btn,
+body[data-theme="space"] [class*="bg-[#0b0816]"],
+body[data-theme="space"] [class*="bg-[#120a24]"],
+body[data-theme="space"] [class*="bg-[#18122f]"],
+body[data-theme="space"] [class*="bg-[#15102a]"],
+body[data-theme="space"] [class*="bg-[#11172a]"],
+body[data-theme="space"] [class*="bg-[#181032]"],
+body[data-theme="space"] [class*="bg-[#100c20]"],
+body[data-theme="space"] [class*="bg-[#070a0f]"],
+body[data-theme="space"] [class*="bg-[#05030a]"],
+body[data-theme="space"] [class*="bg-[#0d0920]"],
+body[data-theme="space"] [class*="bg-[#0b1018]"],
+body[data-theme="space"] [class*="bg-[#090711]"] {
+  background-color: transparent !important;
+  background-image: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+body[data-theme="space"] .btn:hover {
+  background-color: var(--theme-button-hover) !important;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.24);
+}
+
+body[data-theme="space"] .checkerboard {
+  background-color: transparent;
+  background-image: none;
 }
