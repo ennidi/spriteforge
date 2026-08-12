@@ -424,7 +424,7 @@ export function CharacterLibrary({
               return (
                 <button
                   key={character.id}
-                  className="panel group overflow-hidden p-0 transition hover:border-forge-cyan hover:shadow-[0_0_28px_rgba(45,247,212,0.16)]"
+                  className="character-gallery-card panel group overflow-hidden p-0 transition hover:border-forge-cyan hover:shadow-[0_0_28px_rgba(45,247,212,0.16)]"
                   onClick={() => setSelectedCharacterId(character.id)}
                   aria-label={`Open ${character.name} animation lab`}
                   title={character.name}

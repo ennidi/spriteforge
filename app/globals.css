@@ -204,11 +204,10 @@ body[data-theme="space"] {
 
 body[data-theme="space"]::before {
   background-image:
-    radial-gradient(circle, rgba(255, 255, 255, 0.98) 0 1px, transparent 1.4px),
-    radial-gradient(circle, rgba(255, 255, 255, 0.72) 0 1px, transparent 1.3px),
-    radial-gradient(circle, rgba(255, 255, 255, 0.42) 0 0.8px, transparent 1.2px);
-  background-position: 7px 13px, 42px 31px, 18px 54px;
-  background-size: 67px 71px, 109px 113px, 47px 53px;
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='713' height='557' viewBox='0 0 713 557'%3E%3Cg fill='white'%3E%3Ccircle cx='19' cy='41' r='.7' opacity='.38'/%3E%3Ccircle cx='74' cy='128' r='1.1' opacity='.82'/%3E%3Ccircle cx='137' cy='29' r='.8' opacity='.56'/%3E%3Ccircle cx='203' cy='219' r='.6' opacity='.42'/%3E%3Ccircle cx='268' cy='76' r='1.2' opacity='.92'/%3E%3Ccircle cx='319' cy='341' r='.8' opacity='.58'/%3E%3Ccircle cx='381' cy='164' r='.6' opacity='.34'/%3E%3Ccircle cx='447' cy='51' r='1' opacity='.74'/%3E%3Ccircle cx='502' cy='266' r='.7' opacity='.46'/%3E%3Ccircle cx='568' cy='117' r='1.3' opacity='.88'/%3E%3Ccircle cx='633' cy='311' r='.6' opacity='.4'/%3E%3Ccircle cx='689' cy='193' r='.9' opacity='.68'/%3E%3Ccircle cx='47' cy='387' r='1.2' opacity='.8'/%3E%3Ccircle cx='118' cy='492' r='.6' opacity='.44'/%3E%3Ccircle cx='182' cy='374' r='.9' opacity='.64'/%3E%3Ccircle cx='246' cy='529' r='.7' opacity='.38'/%3E%3Ccircle cx='353' cy='468' r='1.1' opacity='.86'/%3E%3Ccircle cx='432' cy='402' r='.7' opacity='.48'/%3E%3Ccircle cx='541' cy='508' r='.9' opacity='.72'/%3E%3Ccircle cx='661' cy='451' r='.6' opacity='.36'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='997' height='769' viewBox='0 0 997 769'%3E%3Cg fill='white'%3E%3Ccircle cx='33' cy='216' r='.6' opacity='.3'/%3E%3Ccircle cx='96' cy='55' r='1.4' opacity='.78'/%3E%3Ccircle cx='171' cy='302' r='.8' opacity='.5'/%3E%3Ccircle cx='249' cy='143' r='.5' opacity='.34'/%3E%3Ccircle cx='337' cy='23' r='.9' opacity='.62'/%3E%3Ccircle cx='419' cy='287' r='1.2' opacity='.84'/%3E%3Ccircle cx='506' cy='109' r='.6' opacity='.42'/%3E%3Ccircle cx='597' cy='356' r='.8' opacity='.58'/%3E%3Ccircle cx='682' cy='182' r='1.1' opacity='.76'/%3E%3Ccircle cx='771' cy='39' r='.5' opacity='.36'/%3E%3Ccircle cx='853' cy='264' r='.9' opacity='.68'/%3E%3Ccircle cx='954' cy='126' r='.7' opacity='.48'/%3E%3Ccircle cx='61' cy='623' r='1' opacity='.7'/%3E%3Ccircle cx='154' cy='473' r='.6' opacity='.38'/%3E%3Ccircle cx='286' cy='711' r='.8' opacity='.56'/%3E%3Ccircle cx='392' cy='532' r='1.3' opacity='.82'/%3E%3Ccircle cx='548' cy='681' r='.5' opacity='.32'/%3E%3Ccircle cx='671' cy='487' r='.9' opacity='.64'/%3E%3Ccircle cx='819' cy='702' r='.7' opacity='.46'/%3E%3Ccircle cx='931' cy='554' r='1.1' opacity='.74'/%3E%3C/g%3E%3C/svg%3E");
+  background-position: 0 0, 173px 91px;
+  background-size: 713px 557px, 997px 769px;
   mix-blend-mode: normal;
   opacity: 0.78;
 }
@@ -419,4 +418,21 @@ body[data-theme="space"] [role="button"] {
 body[data-theme="space"] .checkerboard {
   background-color: transparent;
   background-image: none;
+}
+
+body[data-theme="space"] .character-gallery-card {
+  border-radius: 34px !important;
+}
+
+body[data-theme="space"] .character-gallery-card:hover,
+body[data-theme="space"] .character-gallery-card:focus-visible {
+  border-color: transparent !important;
+  background:
+    linear-gradient(transparent, transparent) padding-box,
+    conic-gradient(from 25deg, #ff3b81, #ffb13b, #fff45c, #42ff9e, #42e8ff, #7a6cff, #d95cff, #ff3b81) border-box !important;
+  box-shadow:
+    0 0 10px rgba(255, 59, 129, 0.78),
+    0 0 20px rgba(66, 232, 255, 0.62),
+    0 0 34px rgba(217, 92, 255, 0.48),
+    inset 0 0 18px rgba(255, 255, 255, 0.08) !important;
 }
