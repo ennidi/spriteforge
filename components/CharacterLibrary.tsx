@@ -256,50 +256,50 @@ export function CharacterLibrary({
       </div>
 
       {selectedCharacter ? (
-        <section className="space-y-5">
-          <div className="panel p-5">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <section className="space-y-4">
+          <div className="panel p-4">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div>
-                <button className="btn mb-4" onClick={() => setSelectedCharacterId("")}>
+                <button className="btn mb-3" onClick={() => setSelectedCharacterId("")}>
                   <ArrowLeft className="h-4 w-4" />
                   Return to characters
                 </button>
                 <p className="label">Character animation lab</p>
                 <h2 className="glow-text mt-1 text-2xl font-black">{selectedCharacter.name}</h2>
-                <p className="mt-2 max-w-3xl text-sm leading-6 text-forge-muted">
-                  Pick one animation folder, tune the frames, then run Pixel Snap near the frame tools when you need cleanup.
+              </div>
+              <div className="w-full lg:max-w-xl">
+                <label>
+                  <span className="label">Working animation</span>
+                  <select
+                    className="field mt-1"
+                    value={selectedAnimationId}
+                    onChange={(event) => setSelectedAnimationByCharacterId((state) => ({ ...state, [selectedCharacter.id]: event.target.value }))}
+                  >
+                    <option value="all">All animation folders</option>
+                    {selectedCharacterAnimations.map((animation) => (
+                      <option key={animation.id} value={animation.id}>{animation.name}_{animation.direction} ({animation.frames.length} frames)</option>
+                    ))}
+                  </select>
+                </label>
+                <p className="mt-2 text-right text-xs text-forge-muted">
+                  {selectedCharacterAnimations.length} folders · {selectedCharacterAnimations.reduce((sum, animation) => sum + animation.frames.length, 0)} total frames
                 </p>
               </div>
             </div>
-
-            <div className="mt-4 grid gap-3 rounded-md border border-forge-line bg-[#0b0816] p-3 lg:grid-cols-[1fr_auto] lg:items-end">
-              <label>
-                <span className="label">Animation folder</span>
-                <select
-                  className="field mt-1"
-                  value={selectedAnimationId}
-                  onChange={(event) => setSelectedAnimationByCharacterId((state) => ({ ...state, [selectedCharacter.id]: event.target.value }))}
-                >
-                  <option value="all">All animation folders</option>
-                  {selectedCharacterAnimations.map((animation) => (
-                    <option key={animation.id} value={animation.id}>{animation.name}_{animation.direction} ({animation.frames.length})</option>
-                  ))}
-                </select>
-              </label>
-              <span className="rounded bg-[#120a24] px-3 py-2 text-sm text-forge-muted">
-                {selectedCharacterAnimations.length} folders · {selectedCharacterAnimations.reduce((sum, animation) => sum + animation.frames.length, 0)} frames
-              </span>
-            </div>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
-            <details className="panel p-4 lg:col-span-2" open={characterOptionsOpen} onToggle={(event) => setCharacterOptionsOpen(event.currentTarget.open)}>
-              <summary className="cursor-pointer list-none">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="label">Character options</p>
-                  <span className="btn pointer-events-none">{characterOptionsOpen ? "Close" : "Open"}</span>
+          <details className="panel p-4" open={characterOptionsOpen} onToggle={(event) => setCharacterOptionsOpen(event.currentTarget.open)}>
+            <summary className="cursor-pointer list-none">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="label">Advanced character tools</p>
+                  <p className="mt-1 text-sm text-forge-muted">Artwork, manifests, project moves, and deletion</p>
                 </div>
-              </summary>
+                <span className="btn pointer-events-none">{characterOptionsOpen ? "Close tools" : "Open tools"}</span>
+              </div>
+            </summary>
+            <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_22rem]">
+              <div>
               <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
                 <button className="btn" onClick={() => downloadManifest(selectedCharacter, "generic")}>
                   <Download className="h-4 w-4" />
@@ -370,9 +370,10 @@ export function CharacterLibrary({
                   </button>
                 )}
               </div>
-            </details>
-            <UploadCharacter projectId={projectId} canvasSize={canvasSize} existingCharacter={selectedCharacter} onUploaded={onChanged} />
-          </div>
+              </div>
+              <UploadCharacter projectId={projectId} canvasSize={canvasSize} existingCharacter={selectedCharacter} onUploaded={onChanged} />
+            </div>
+          </details>
 
           <AnimationEditor
             projectId={projectId}
@@ -390,14 +391,14 @@ export function CharacterLibrary({
             headingHint="Everything here is scoped to the selected character and animation folder."
           />
 
-          <details className="panel p-5" open={pixelSnapOpen} onToggle={(event) => setPixelSnapOpen(event.currentTarget.open)}>
+          <details className="panel p-4" open={pixelSnapOpen} onToggle={(event) => setPixelSnapOpen(event.currentTarget.open)}>
             <summary className="cursor-pointer list-none">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
                   <Grid2X2 className="h-4 w-4 text-forge-cyan" />
                   <div>
-                    <p className="label">Frame cleanup</p>
-                    <h3 className="text-lg font-bold">Pixel Snap</h3>
+                    <p className="label">Advanced frame cleanup</p>
+                    <h3 className="text-base font-bold">Pixel Snap</h3>
                   </div>
                 </div>
                 <span className="btn pointer-events-none">{pixelSnapOpen ? "Close Pixel Snap" : "Open Pixel Snap"}</span>

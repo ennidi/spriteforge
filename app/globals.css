@@ -225,6 +225,18 @@ textarea {
   font: inherit;
 }
 
+.details-open-label {
+  display: none;
+}
+
+details[open] > summary .details-open-label {
+  display: inline;
+}
+
+details[open] > summary .details-closed-label {
+  display: none;
+}
+
 ::selection {
   background: var(--theme-accent);
   color: #071014;

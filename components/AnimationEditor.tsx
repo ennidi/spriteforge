@@ -59,6 +59,8 @@ export function AnimationEditor({
   const [pendingBakeAnimationId, setPendingBakeAnimationId] = useState("");
   const [pendingFlipAnimationId, setPendingFlipAnimationId] = useState("");
   const [restoringPreScale, setRestoringPreScale] = useState(false);
+  const [createPanelOpen, setCreatePanelOpen] = useState(false);
+  const [openAnimationIds, setOpenAnimationIds] = useState<string[]>(focusedAnimationId !== "all" ? [focusedAnimationId] : []);
   const unassignedCount = animations.filter((animation) => !animation.character_id).length;
   const baseVisibleAnimations = useMemo(
     () => animations.filter((animation) => selectedCharacterId === "unassigned" ? !animation.character_id : animation.character_id === selectedCharacterId),
@@ -83,6 +85,11 @@ export function AnimationEditor({
     if (characters.some((item) => item.id === selectedCharacterId)) return;
     chooseCharacter(characters[0]?.id ?? "unassigned");
   }, [characters, chooseCharacter, selectedCharacterId, unassignedCount]);
+
+  useEffect(() => {
+    if (focusedAnimationId === "all") return;
+    setOpenAnimationIds((current) => current.includes(focusedAnimationId) ? current : [...current, focusedAnimationId]);
+  }, [focusedAnimationId]);
 
   async function refreshInPlace() {
     const scrollY = window.scrollY;
@@ -456,12 +463,12 @@ export function AnimationEditor({
   }
 
   return (
-    <section className="space-y-5">
-      <div className="panel p-5">
-        <div className="flex flex-col gap-4 md:flex-row md:items-end">
+    <section className="space-y-4">
+      <div className="panel p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex-1">
             <p className="label">{headingLabel}</p>
-            <h2 className="mt-1 text-xl font-bold">{visibleAnimations.length} sets, {visibleFrameCount} frames</h2>
+            <h2 className="mt-1 text-lg font-bold">{visibleAnimations.length} set{visibleAnimations.length === 1 ? "" : "s"} · {visibleFrameCount} frames</h2>
           </div>
           {!lockSelectedCharacter && (
             <select className="field md:w-56" value={selectedCharacterId} onChange={(event) => chooseCharacter(event.target.value)}>
@@ -472,16 +479,6 @@ export function AnimationEditor({
               {characters.length === 0 && <option value="unassigned">No character yet</option>}
             </select>
           )}
-          <select className="field md:w-40" value={name} onChange={(event) => setName(event.target.value)}>
-            {presets.map((preset) => <option key={preset}>{preset}</option>)}
-          </select>
-          <select className="field md:w-40" value={direction} onChange={(event) => setDirection(event.target.value)}>
-            {directions.map((value) => <option key={value}>{value}</option>)}
-          </select>
-          <button className="btn btn-primary" onClick={createAnimation} disabled={(characters.length === 0 && selectedCharacterId !== "unassigned") || animationAlreadyExists}>
-            <Plus className="h-4 w-4" />
-            {animationAlreadyExists ? "Already exists" : "Add"}
-          </button>
           {hasScaledFrames && (
             <button className="btn" onClick={() => void restorePreScaleFrames()} disabled={restoringPreScale}>
               <RotateCcw className="h-4 w-4" />
@@ -489,9 +486,33 @@ export function AnimationEditor({
             </button>
           )}
         </div>
-        <p className="mt-3 text-sm text-forge-muted">
-          {headingHint ?? (selectedCharacter ? `Showing animation sets stored under ${selectedCharacter.name}.` : "Showing unassigned animation sets.")}
-        </p>
+        {headingHint && <p className="mt-2 text-sm text-forge-muted">{headingHint}</p>}
+        <details className="mt-3 border-t border-forge-line pt-3" open={createPanelOpen} onToggle={(event) => setCreatePanelOpen(event.currentTarget.open)}>
+          <summary className="cursor-pointer list-none">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm font-bold">Create animation folder</span>
+              <span className="btn pointer-events-none">{createPanelOpen ? "Close" : "Add folder"}</span>
+            </div>
+          </summary>
+          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
+            <label className="flex-1">
+              <span className="label">Animation type</span>
+              <select className="field mt-1" value={name} onChange={(event) => setName(event.target.value)}>
+                {presets.map((preset) => <option key={preset}>{preset}</option>)}
+              </select>
+            </label>
+            <label className="flex-1">
+              <span className="label">Direction</span>
+              <select className="field mt-1" value={direction} onChange={(event) => setDirection(event.target.value)}>
+                {directions.map((value) => <option key={value}>{value}</option>)}
+              </select>
+            </label>
+            <button className="btn btn-primary" onClick={createAnimation} disabled={(characters.length === 0 && selectedCharacterId !== "unassigned") || animationAlreadyExists}>
+              <Plus className="h-4 w-4" />
+              {animationAlreadyExists ? "Already exists" : "Create folder"}
+            </button>
+          </div>
+        </details>
         {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
       </div>
 
@@ -507,8 +528,17 @@ export function AnimationEditor({
         const duplicateCount = baseVisibleAnimations.filter((item) => item.name === animation.name && item.direction === animation.direction).length;
 
         return (
-          <details key={animation.id} className="panel overflow-hidden p-0">
-            <summary className="cursor-pointer list-none border-b border-forge-line bg-[#120a24] px-5 py-4 hover:bg-[#181032]">
+          <details
+            key={animation.id}
+            className="panel overflow-hidden p-0"
+            open={openAnimationIds.includes(animation.id)}
+            onToggle={(event) => setOpenAnimationIds((current) => (
+              event.currentTarget.open
+                ? current.includes(animation.id) ? current : [...current, animation.id]
+                : current.filter((id) => id !== animation.id)
+            ))}
+          >
+            <summary className="cursor-pointer list-none border-b border-forge-line bg-[#120a24] px-4 py-3 hover:bg-[#181032]">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="label">Animation folder</p>
@@ -524,45 +554,28 @@ export function AnimationEditor({
               </div>
             </summary>
 
-            <div className="space-y-5 p-5">
-              <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
-                <div>
-                  <div className="rounded-lg border border-forge-line bg-[#0b0816]/80 p-4">
-                    <div className="flex flex-wrap items-end gap-3">
-                      <div className="mr-auto">
-                        <p className="label">Set details</p>
-                        <h3 className="mt-1 text-lg font-bold">{animation.name}_{animation.direction}</h3>
-                      </div>
-                      {duplicateCount > 1 && <span className="rounded bg-forge-ember/15 px-2 py-1 text-xs font-semibold text-forge-ember">duplicate set</span>}
-                      <label className="min-w-44">
-                        <span className="label">Animation type</span>
-                        <input
-                          className="field mt-1"
-                          defaultValue={animation.name}
-                          onKeyDown={blurOnEnter}
-                          onBlur={(event) => commitText(event, animation.name, (name) => updateAnimationIdentity(animation, { name }))}
-                        />
-                      </label>
-                      <label className="min-w-36">
-                        <span className="label">Direction</span>
-                        <select
-                          className="field mt-1"
-                          value={animation.direction}
-                          onChange={(event) => void updateAnimationIdentity(animation, { direction: event.target.value })}
-                        >
-                          {directions.map((value) => <option key={value}>{value}</option>)}
-                        </select>
-                      </label>
-                      <FrameUploader animation={animation} frames={animation.frames} canvasSize={canvasSize} onChanged={refreshInPlace} />
-                    </div>
+            <div className="space-y-4 p-4">
+              <div className="grid gap-4 md:grid-cols-[16rem_1fr] xl:grid-cols-[18rem_1fr]">
+                <div className="rounded-lg border border-forge-line bg-[#0b1018] p-3 text-sm text-forge-muted">
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <p className="label">Live preview</p>
+                    <span className="text-xs text-forge-cyan">{animation.fps} fps</span>
                   </div>
+                  <AnimationPlaybackCanvas animation={animation} canvasSize={canvasSize} className="bg-[#0b1018]" />
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <span>{animation.frames.length} frames</span>
+                    <span className={exportReady ? "text-forge-green" : "text-forge-ember"}>{exportReady ? "Export-ready" : "Needs bake"}</span>
+                  </div>
+                  {animationStatus[animation.id] && <p className="mt-2 text-forge-cyan">{animationStatus[animation.id]}</p>}
+                </div>
 
-                  <div className="mt-3 rounded-lg border border-forge-line bg-[#0b0816]/80 p-4">
+                <div className="space-y-3">
+                  <div className="rounded-lg border border-forge-line bg-[#0b0816]/80 p-3">
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="label mr-auto">Bake and mirror</p>
+                      <p className="label mr-auto">Frame actions</p>
                       <span className="text-sm text-forge-muted">{selectedInAnimation} selected</span>
                     </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
+                    <div className="mt-2 flex flex-wrap gap-2">
                       <button className="btn" onClick={() => selectAnimationFrames(animation)} disabled={animation.frames.length === 0}>Select all</button>
                       <button className="btn btn-primary" onClick={() => void runAnimationAction(animation, () => bakeAnimation(animation))} disabled={animation.frames.length === 0}>
                         <Stamp className="h-4 w-4" />
@@ -593,11 +606,31 @@ export function AnimationEditor({
                         <Trash2 className="h-4 w-4" />
                         Delete selected
                       </button>
+                      <FrameUploader animation={animation} frames={animation.frames} canvasSize={canvasSize} onChanged={refreshInPlace} />
                     </div>
                   </div>
 
-                  <div className="mt-3 rounded-lg border border-forge-line bg-[#0b0816]/80 p-4">
-                    <div className="grid gap-3 sm:grid-cols-4">
+                  <details className="rounded-lg border border-forge-line bg-[#0b0816]/80 p-3">
+                    <summary className="cursor-pointer list-none">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <p className="label">Advanced settings</p>
+                          <p className="mt-1 text-sm text-forge-muted">Rename, timing, looping, and deletion</p>
+                        </div>
+                        <span className="text-forge-cyan"><span className="details-open-label">Close</span><span className="details-closed-label">Open</span></span>
+                      </div>
+                    </summary>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      <label>
+                        <span className="label">Animation type</span>
+                        <input className="field mt-1" defaultValue={animation.name} onKeyDown={blurOnEnter} onBlur={(event) => commitText(event, animation.name, (name) => updateAnimationIdentity(animation, { name }))} />
+                      </label>
+                      <label>
+                        <span className="label">Direction</span>
+                        <select className="field mt-1" value={animation.direction} onChange={(event) => void updateAnimationIdentity(animation, { direction: event.target.value })}>
+                          {directions.map((value) => <option key={value}>{value}</option>)}
+                        </select>
+                      </label>
                       <label className="space-y-1">
                         <span className="label">FPS</span>
                         <input className="field" type="number" min={1} max={60} defaultValue={animation.fps} onKeyDown={blurOnEnter} onBlur={(event) => commitNumber(event, animation.fps, (fps) => updateAnimation(animation.id, { fps }))} />
@@ -632,31 +665,34 @@ export function AnimationEditor({
                         </button>
                       )}
                     </div>
-                  </div>
+                  </details>
 
-                  <AnimationPromptGenerator animationName={animation.name} direction={animation.direction} canvasSize={canvasSize} projectStyle={projectStyle} character={selectedCharacter} />
-                  <VideoFrameImporter animation={animation} frames={animation.frames} canvasSize={canvasSize} onChanged={refreshInPlace} />
-                </div>
-
-                <div className="rounded-md border border-forge-line bg-[#0b1018] p-3 text-sm text-forge-muted">
-                  <div className="mb-4">
-                    <div className="mb-2 flex items-center justify-between gap-3">
-                      <p className="label">Live preview</p>
-                      <span className="text-xs text-forge-cyan">{animation.fps} fps</span>
+                  <details className="rounded-lg border border-forge-line bg-[#0b0816]/80 p-3">
+                    <summary className="cursor-pointer list-none">
+                      <div className="flex items-center justify-between gap-3">
+                        <div>
+                          <p className="label">Advanced creation tools</p>
+                          <p className="mt-1 text-sm text-forge-muted">Prompt generator and video frame import</p>
+                        </div>
+                        <span className="text-forge-cyan"><span className="details-open-label">Close</span><span className="details-closed-label">Open</span></span>
+                      </div>
+                    </summary>
+                    <div className="mt-3 space-y-3">
+                      <AnimationPromptGenerator animationName={animation.name} direction={animation.direction} canvasSize={canvasSize} projectStyle={projectStyle} character={selectedCharacter} />
+                      <VideoFrameImporter animation={animation} frames={animation.frames} canvasSize={canvasSize} onChanged={refreshInPlace} />
                     </div>
-                    <AnimationPlaybackCanvas animation={animation} canvasSize={canvasSize} className="bg-[#0b1018]" />
-                  </div>
-                  <p>{animation.frames.length} normalized frames</p>
-                  <p className="mt-1">Use Select all, Bake, and Flip to Left to prep a clean set.</p>
-                  <p className="mt-3 text-forge-cyan">{selectedInAnimation} selected</p>
-                  <p className={exportReady ? "mt-3 text-forge-green" : "mt-3 text-forge-ember"}>
-                    {exportReady ? "Export-ready" : "Needs bake/cleanup"}
-                  </p>
-                  {animationStatus[animation.id] && <p className="mt-3 text-forge-muted">{animationStatus[animation.id]}</p>}
+                  </details>
                 </div>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="flex items-center justify-between gap-3 border-t border-forge-line pt-3">
+                <div>
+                  <p className="label">Frames</p>
+                  <p className="mt-1 text-sm text-forge-muted">Click checkboxes to select frames for actions.</p>
+                </div>
+                <span className="text-sm text-forge-cyan">{selectedInAnimation} selected</span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                 {animation.frames.map((frame, index) => (
                   <div key={frame.id} className={selectedFrameIds.includes(frame.id) ? "rounded-md border border-forge-cyan bg-[#11172a] p-3 shadow-[0_0_22px_rgba(45,247,212,0.16)]" : "rounded-md border border-forge-line bg-[#0b1018] p-3"}>
                     <label className="mb-2 flex items-center justify-between gap-2 text-sm text-forge-muted">
