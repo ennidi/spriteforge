@@ -52,7 +52,9 @@ export function CharacterLibrary({
     () => selectedCharacter ? animations.filter((animation) => animation.character_id === selectedCharacter.id) : [],
     [animations, selectedCharacter]
   );
-  const selectedAnimationId = selectedCharacter ? selectedAnimationByCharacterId[selectedCharacter.id] ?? "all" : "all";
+  const selectedAnimationId = selectedCharacter
+    ? selectedAnimationByCharacterId[selectedCharacter.id] ?? selectedCharacterAnimations[0]?.id ?? "all"
+    : "all";
   const previewManifest = useMemo(() => {
     if (!previewCharacter) return null;
     return buildCharacterManifest({ project, character: previewCharacter, animations, preset: previewPreset });
@@ -75,7 +77,7 @@ export function CharacterLibrary({
 
   useEffect(() => {
     if (!selectedCharacter) return;
-    const current = selectedAnimationByCharacterId[selectedCharacter.id] ?? "all";
+    const current = selectedAnimationByCharacterId[selectedCharacter.id] ?? selectedCharacterAnimations[0]?.id ?? "all";
     if (current === "all" || selectedCharacterAnimations.some((animation) => animation.id === current)) return;
     setSelectedAnimationByCharacterId((state) => ({ ...state, [selectedCharacter.id]: "all" }));
   }, [selectedAnimationByCharacterId, selectedCharacter, selectedCharacterAnimations]);
@@ -434,6 +436,7 @@ export function CharacterLibrary({
                         canvasSize={canvasSize}
                         playing
                         frameless
+                        pauseWhenOffscreen
                         className="h-full w-full bg-transparent transition duration-200 group-hover:scale-105"
                       />
                     ) : character.normalized_image_url ? (

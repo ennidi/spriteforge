@@ -83,7 +83,7 @@ function HudSprites({ animations, canvasSize, characters }: { animations: Animat
   );
 }
 
-function WallpaperSprites({ animations, canvasSize }: { animations: AnimationWithFrames[]; canvasSize: Project["canvas_size"] }) {
+function WallpaperSprites({ animations }: { animations: AnimationWithFrames[] }) {
   const wallpaperAnimations = useMemo(() => {
     const playable = animations.filter((animation) => animation.frames.length > 0);
     return [...playable]
@@ -110,22 +110,18 @@ function WallpaperSprites({ animations, canvasSize }: { animations: AnimationWit
 
   return (
     <div className="pointer-events-none fixed inset-0 z-0 hidden overflow-hidden opacity-20 blur-[0.2px] md:block" aria-hidden="true">
-      {wallpaperAnimations.map((animation, index) => (
-        <div
-          key={`${animation.id}-wallpaper-${index}`}
-          className={`absolute ${spots[index % spots.length]} drop-shadow-[0_0_26px_rgba(45,247,212,0.24)]`}
-        >
-          <AnimationPlaybackCanvas
-            animation={animation}
-            canvasSize={canvasSize}
-            playing
-            checkerboard={false}
-            solid="transparent"
-            frameless
-            className="bg-transparent"
-          />
-        </div>
-      ))}
+      {wallpaperAnimations.map((animation, index) => {
+        const frame = animation.frames[index % animation.frames.length];
+        return (
+          <div
+            key={`${animation.id}-wallpaper-${index}`}
+            className={`absolute ${spots[index % spots.length]} drop-shadow-[0_0_26px_rgba(45,247,212,0.24)]`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={frame.image_url} alt="" className="h-full w-full object-contain [image-rendering:pixelated]" />
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -430,7 +426,7 @@ export function ProjectWorkspace({ projectId, view }: { projectId: string; view:
 
   return (
     <div className="relative">
-      <WallpaperSprites animations={animations} canvasSize={project.canvas_size} />
+      <WallpaperSprites animations={animations} />
       <HudSprites animations={animations} canvasSize={project.canvas_size} characters={characters} />
       <div className="relative z-10 space-y-6">
       <section className="panel p-5">

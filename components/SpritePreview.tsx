@@ -6,6 +6,26 @@ import { loadImage } from "@/lib/imageNormalize";
 import type { AnimationWithFrames } from "@/components/AnimationEditor";
 import type { CanvasSize, Character } from "@/types";
 
+const sharedImageCache = new Map<string, Promise<HTMLImageElement>>();
+const maxSharedImages = 600;
+
+function loadSharedImage(src: string) {
+  const cached = sharedImageCache.get(src);
+  if (cached) return cached;
+
+  if (sharedImageCache.size >= maxSharedImages) {
+    const oldestKey = sharedImageCache.keys().next().value as string | undefined;
+    if (oldestKey) sharedImageCache.delete(oldestKey);
+  }
+
+  const promise = loadImage(src).catch((error) => {
+    sharedImageCache.delete(src);
+    throw error;
+  });
+  sharedImageCache.set(src, promise);
+  return promise;
+}
+
 export function AnimationPlaybackCanvas({
   animation,
   canvasSize,
@@ -17,6 +37,7 @@ export function AnimationPlaybackCanvas({
   onionOpacity = 0.28,
   className = "",
   frameless = false,
+  pauseWhenOffscreen = false,
   onFrameChange
 }: {
   animation: AnimationWithFrames;
@@ -29,13 +50,16 @@ export function AnimationPlaybackCanvas({
   onionOpacity?: number;
   className?: string;
   frameless?: boolean;
+  pauseWhenOffscreen?: boolean;
   onFrameChange?: (frameIndex: number) => void;
 }) {
+  const shellRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const bufferRef = useRef<HTMLCanvasElement | null>(null);
   const drawRequestRef = useRef(0);
-  const imageCacheRef = useRef<Map<string, Promise<HTMLImageElement>>>(new Map());
   const frames = useMemo(() => animation.frames ?? [], [animation.frames]);
   const [frameIndex, setFrameIndex] = useState(0);
+  const [inViewport, setInViewport] = useState(!pauseWhenOffscreen);
   const safeFrameIndex = Math.min(frameIndex, Math.max(0, frames.length - 1));
   const activeFrame = frames[safeFrameIndex];
   const previousFrame = frames.length > 1 ? frames[Math.max(0, safeFrameIndex - 1)] : null;
@@ -51,7 +75,28 @@ export function AnimationPlaybackCanvas({
   }, [onFrameChange, safeFrameIndex]);
 
   useEffect(() => {
-    if (!playing || frames.length <= 1) return;
+    if (!pauseWhenOffscreen) {
+      setInViewport(true);
+      return;
+    }
+
+    const shell = shellRef.current;
+    if (!shell || typeof IntersectionObserver === "undefined") {
+      setInViewport(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(([entry]) => {
+      setInViewport(entry.isIntersecting);
+    }, { rootMargin: "120px", threshold: 0.01 });
+    observer.observe(shell);
+    return () => observer.disconnect();
+  }, [pauseWhenOffscreen]);
+
+  const shouldPlay = playing && (!pauseWhenOffscreen || inViewport);
+
+  useEffect(() => {
+    if (!shouldPlay || frames.length <= 1) return;
 
     const timer = window.setInterval(() => {
       setFrameIndex((current) => {
@@ -68,22 +113,11 @@ export function AnimationPlaybackCanvas({
     }, 1000 / Math.max(1, animation.fps));
 
     return () => window.clearInterval(timer);
-  }, [animation.fps, animation.loop, animation.loop_end, animation.loop_start, frames.length, playing]);
+  }, [animation.fps, animation.loop, animation.loop_end, animation.loop_start, frames.length, shouldPlay]);
 
   function loadCachedImage(src: string) {
-    const cached = imageCacheRef.current.get(src);
-    if (cached) return cached;
-    const promise = loadImage(src);
-    imageCacheRef.current.set(src, promise);
-    return promise;
+    return loadSharedImage(src);
   }
-
-  useEffect(() => {
-    imageCacheRef.current.clear();
-    for (const frame of frames) {
-      void loadCachedImage(frame.image_url).catch(() => undefined);
-    }
-  }, [frames]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -105,7 +139,8 @@ export function AnimationPlaybackCanvas({
       onionSkin && nextFrame && nextFrame.id !== activeFrame.id ? loadCachedImage(nextFrame.image_url) : Promise.resolve(null)
     ]).then(([previousImage, image, nextImage]) => {
       if (requestId !== drawRequestRef.current) return;
-      const buffer = document.createElement("canvas");
+      const buffer = bufferRef.current ?? document.createElement("canvas");
+      bufferRef.current = buffer;
       buffer.width = canvasSize;
       buffer.height = canvasSize;
       const bufferContext = buffer.getContext("2d");
@@ -147,7 +182,12 @@ export function AnimationPlaybackCanvas({
       : `grid aspect-square place-items-center rounded-md border border-forge-line ${className}`;
 
   return (
-    <div className={shellClassName} style={!checkerboard ? { backgroundColor: solid } : undefined}>
+    <div
+      ref={shellRef}
+      className={shellClassName}
+      data-playback-state={shouldPlay ? "playing" : "paused"}
+      style={!checkerboard ? { backgroundColor: solid } : undefined}
+    >
       {frames.length > 0 ? (
         <canvas ref={canvasRef} className="h-full w-full max-w-full [image-rendering:pixelated]" />
       ) : (
@@ -210,6 +250,7 @@ function CharacterAnimationCard({
           showPivot={showPivot}
           onionSkin={onionSkin}
           onionOpacity={onionOpacity}
+          pauseWhenOffscreen
           className="bg-[#0b1018]"
         />
       ) : (
