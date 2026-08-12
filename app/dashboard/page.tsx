@@ -7,6 +7,7 @@ import { AuthGate } from "@/components/AuthGate";
 import { ProjectCard } from "@/components/ProjectCard";
 import { StatusNote } from "@/components/StatusNote";
 import { requireSupabase } from "@/lib/supabase";
+import { withSupabaseRetry } from "@/lib/supabaseRetry";
 import type { Project } from "@/types";
 
 export default function DashboardPage() {
@@ -20,18 +21,39 @@ export default function DashboardPage() {
 function DashboardContent({ userId }: { userId: string }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
+    let cancelled = false;
     const client = requireSupabase();
-    client
-      .from("projects")
-      .select("*")
-      .eq("user_id", userId)
-      .order("updated_at", { ascending: false })
-      .then(({ data }) => {
+
+    async function loadProjects() {
+      setLoading(true);
+      setError("");
+      try {
+        const { data, error: projectError } = await withSupabaseRetry(
+          () => client
+            .from("projects")
+            .select("*")
+            .eq("user_id", userId)
+            .order("updated_at", { ascending: false }),
+          { onRetry: () => setError("Supabase is busy. Retrying project list...") }
+        );
+        if (projectError) throw projectError;
+        if (cancelled) return;
         setProjects((data ?? []) as Project[]);
-        setLoading(false);
-      });
+      } catch (caught) {
+        if (!cancelled) setError(caught instanceof Error ? caught.message : "Could not load projects.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+
+    void loadProjects();
+
+    return () => {
+      cancelled = true;
+    };
   }, [userId]);
 
   return (
@@ -49,6 +71,8 @@ function DashboardContent({ userId }: { userId: string }) {
 
       {loading ? (
         <StatusNote>Loading projects...</StatusNote>
+      ) : error ? (
+        <StatusNote>{error}</StatusNote>
       ) : projects.length === 0 ? (
         <StatusNote>No projects yet. Create your first character workspace to start forging frames.</StatusNote>
       ) : (

@@ -4,7 +4,7 @@ type RetryOptions = {
 };
 
 function retryDelay(attempt: number) {
-  return 550 * attempt;
+  return 900 * attempt;
 }
 
 export function isTransientSupabaseError(caught: unknown) {
@@ -13,7 +13,7 @@ export function isTransientSupabaseError(caught: unknown) {
 }
 
 export async function withSupabaseRetry<T>(operation: () => PromiseLike<T> | T, options: RetryOptions = {}) {
-  const attempts = options.attempts ?? 3;
+  const attempts = options.attempts ?? 5;
   let lastError: unknown;
 
   for (let attempt = 1; attempt <= attempts; attempt += 1) {

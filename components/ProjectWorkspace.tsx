@@ -10,6 +10,7 @@ import { ExportPanel } from "@/components/ExportPanel";
 import { AnimationPlaybackCanvas, SpritePreview } from "@/components/SpritePreview";
 import { StatusNote } from "@/components/StatusNote";
 import { requireSupabase } from "@/lib/supabase";
+import { withSupabaseRetry } from "@/lib/supabaseRetry";
 import type { Animation, AnimationFrame, Character, Project } from "@/types";
 
 type WorkspaceSnapshot = {
@@ -142,6 +143,7 @@ export function ProjectWorkspace({ projectId, view }: { projectId: string; view:
   const [activeCharacterId, setActiveCharacterId] = useState("");
   const [error, setError] = useState("");
   const hasLoadedRef = useRef(false);
+  const loadingProjectRef = useRef<Promise<void> | null>(null);
   const projectRef = useRef<Project | null>(null);
   const charactersRef = useRef<Character[]>([]);
   const animationsRef = useRef<AnimationWithFrames[]>([]);
@@ -176,7 +178,7 @@ export function ProjectWorkspace({ projectId, view }: { projectId: string; view:
     if (snapshot) setUndoSnapshot(snapshot);
   }, [makeSnapshot]);
 
-  const loadProject = useCallback(async () => {
+  const runProjectLoad = useCallback(async () => {
     if (!hasLoadedRef.current) {
       setLoading(true);
     }
@@ -184,14 +186,21 @@ export function ProjectWorkspace({ projectId, view }: { projectId: string; view:
 
     try {
       const client = requireSupabase();
-      const [{ data: projectData, error: projectError }, { data: characterData, error: characterError }, { data: animationData, error: animationError }] = await Promise.all([
-        client.from("projects").select("*").eq("id", projectId).single(),
-        client.from("characters").select("*").eq("project_id", projectId).order("created_at", { ascending: true }),
-        client.from("animations").select("*").eq("project_id", projectId).order("created_at", { ascending: true })
-      ]);
+
+      const { data: projectData, error: projectError } = await withSupabaseRetry(
+        () => client.from("projects").select("*").eq("id", projectId).single()
+      );
 
       if (projectError) throw projectError;
+
+      const { data: characterData, error: characterError } = await withSupabaseRetry(
+        () => client.from("characters").select("*").eq("project_id", projectId).order("created_at", { ascending: true })
+      );
       if (characterError) throw characterError;
+
+      const { data: animationData, error: animationError } = await withSupabaseRetry(
+        () => client.from("animations").select("*").eq("project_id", projectId).order("created_at", { ascending: true })
+      );
       if (animationError) throw animationError;
 
       const animationRows = (animationData ?? []) as Animation[];
@@ -200,13 +209,15 @@ export function ProjectWorkspace({ projectId, view }: { projectId: string; view:
         const animationIds = animationRows.map((animation) => animation.id);
         const pageSize = 1000;
         for (let from = 0; ; from += pageSize) {
-          const { data, error: frameError } = await client
-            .from("frames")
-            .select("*")
-            .in("animation_id", animationIds)
-            .order("animation_id", { ascending: true })
-            .order("frame_index", { ascending: true })
-            .range(from, from + pageSize - 1);
+          const { data, error: frameError } = await withSupabaseRetry(
+            () => client
+              .from("frames")
+              .select("*")
+              .in("animation_id", animationIds)
+              .order("animation_id", { ascending: true })
+              .order("frame_index", { ascending: true })
+              .range(from, from + pageSize - 1)
+          );
           if (frameError) throw frameError;
 
           const page = (data ?? []) as AnimationFrame[];
@@ -216,11 +227,13 @@ export function ProjectWorkspace({ projectId, view }: { projectId: string; view:
       }
 
       const nextProject = projectData as Project;
-      const { data: projectRows, error: projectsError } = await client
-        .from("projects")
-        .select("*")
-        .eq("user_id", nextProject.user_id)
-        .order("updated_at", { ascending: false });
+      const { data: projectRows, error: projectsError } = await withSupabaseRetry(
+        () => client
+          .from("projects")
+          .select("*")
+          .eq("user_id", nextProject.user_id)
+          .order("updated_at", { ascending: false })
+      );
       if (projectsError) throw projectsError;
 
       const nextCharacters = (characterData ?? []) as Character[];
@@ -251,6 +264,19 @@ export function ProjectWorkspace({ projectId, view }: { projectId: string; view:
       setLoading(false);
     }
   }, [makeSnapshot, projectId]);
+
+  const loadProject = useCallback(async () => {
+    if (loadingProjectRef.current) {
+      await loadingProjectRef.current;
+      return;
+    }
+
+    const load = runProjectLoad().finally(() => {
+      loadingProjectRef.current = null;
+    });
+    loadingProjectRef.current = load;
+    await load;
+  }, [runProjectLoad]);
 
   useEffect(() => {
     void loadProject();
